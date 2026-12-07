@@ -85,6 +85,9 @@
       if ($('rizzoStatus').dataset.state !== 'ok') show('checking', url);
       const r = await chrome.runtime.sendMessage({ type: 'pg:testRizzo', rizzoUrl: url });
       state = r && r.ok && r.data ? r.data.state : 'down';
+      // Versione di Rizzo-PII e OCR (Rizzo-PII 2.2 e successive), quando risponde.
+      $('rizzoVer').hidden = state !== 'ok';
+      if (state === 'ok') $('rizzoVer').textContent = S.rizzoVersione(r.data);
     } catch (_) {
       state = 'down';
     } finally {

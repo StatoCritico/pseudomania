@@ -41,7 +41,7 @@ async function startHarness(opts) {
     // Lo stato del server di prova è globale al modulo: si riparte puliti a ogni avvio.
     await fetch(serverUrl + '/dev/reset', { method: 'POST' });
   } else {
-    rizzo = createRizzo();
+    rizzo = createRizzo(opts.rizzo);
     const host = opts.rizzoHost || '127.0.0.1';
     await new Promise((r) => rizzo.listen(0, host, r));
     rizzoUrl = `http://${host}:${rizzo.address().port}`;

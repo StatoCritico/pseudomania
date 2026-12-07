@@ -17,10 +17,10 @@ server, nessun Docker, nessun account aggiuntivo.
 
 | Requisito | Note |
 |---|---|
-| PC con Windows, macOS o Linux | secondo i pacchetti offerti da Rizzo-PII; il rilascio 1.0.0 riporta un installer Windows, un AppImage Linux x86_64 e un'immagine macOS per Apple Silicon (arm64) **[DA VERIFICARE per il rilascio più recente]** |
+| PC con Windows, macOS o Linux | secondo i pacchetti offerti da Rizzo-PII: il rilascio 2.2.0 ha un installer Windows, un AppImage e un .deb per Linux x86_64 e un'immagine macOS per Apple Silicon (arm64) |
 | Memoria (RAM) | almeno 8 GB consigliati: il modello di Rizzo-PII gira sul processore (stima) |
 | Google Chrome desktop, versione 116 o successiva | serve il pannello laterale; non funziona su Chrome per telefono |
-| Connessione a Internet | per scaricare l'app e, al primo avvio, il modello; poi il riconoscimento avviene sul PC |
+| Connessione a Internet | per scaricare l'app e, con la variante leggera, il modello al primo avvio; poi il riconoscimento avviene sul PC |
 | Account claude.ai | Free, Pro, Max o Team; per i piani consumer vedi §2.6 |
 | Profilo Chrome personale e PC protetto | cifratura del disco, blocco dello schermo: chi usa il tuo profilo vede i valori ripristinati |
 
@@ -31,14 +31,24 @@ Istruzioni tecniche di dettaglio: `docs/installazione-personale.md`.
 Rizzo-PII è un progetto open source **separato** da Pseudomania (codice MIT; i pacchetti desktop
 includono componenti AGPL-3.0).
 
-1. Apri la pagina dei rilasci: <https://github.com/Rizzo-AI-Academy/rizzo-pii/releases>.
-2. Scarica il pacchetto per il tuo sistema (per esempio, nel rilascio 1.0.0:
-   `Rizzo-PII-1.0.0-Windows-Setup.exe`, `Rizzo-PII-1.0.0-Linux-x86_64.AppImage`,
-   `Rizzo-PII-1.0.0-macOS-arm64.dmg`) e installalo come un normale programma
-   **[DA VERIFICARE: nomi dei file e procedura del rilascio più recente, 2.0.0]**. Istruzioni del
-   progetto: <https://github.com/Rizzo-AI-Academy/rizzo-pii/wiki>.
-3. **Avvia l'app.** Al primo avvio scarica e carica il modello (circa 1–2 GB): può richiedere
-   alcuni minuti. Finché il modello non è pronto il servizio risponde «non pronto».
+1. Apri la pagina dei rilasci: <https://github.com/Rizzo-AI-Academy/rizzo-pii/releases>. Serve la
+   **versione 2.2 o successiva**: le precedenti funzionano, ma leggono immagini e scansioni solo con
+   l'OCR dell'estensione, meno preciso (§2.7).
+2. Scarica il pacchetto per il tuo sistema e installalo come un normale programma. Per ogni
+   sistema ci sono due varianti (nomi del rilascio 2.2.0):
+
+   | Sistema | Variante leggera (scarica il modello al primo avvio) | Variante offline (modello incluso) |
+   |---|---|---|
+   | Windows | `Rizzo-PII-2.2.0-Windows-Setup.exe` (circa 150 MB) | `Rizzo-PII-2.2.0-Windows-Setup-offline.exe` (circa 1,2 GB) |
+   | macOS (Apple Silicon) | `Rizzo-PII-2.2.0-macOS-arm64.dmg` | `Rizzo-PII-2.2.0-macOS-arm64-offline.dmg` (circa 1,35 GB) |
+   | Linux x86_64 | `Rizzo-PII-2.2.0-Linux-x86_64.AppImage` o `-Linux-amd64.deb` | `Rizzo-PII-2.2.0-Linux-x86_64-offline.AppImage` |
+
+   Negli studi e negli uffici con firewall o proxy conviene la **variante offline**: non ha bisogno
+   di Internet nemmeno al primo avvio.
+3. **Avvia l'app.** Con la variante leggera, al primo avvio l'app scarica il modello da Hugging Face
+   (circa 1,2 GB) e poi lo carica: può richiedere alcuni minuti. Finché il modello non è pronto il
+   servizio risponde «non pronto». Nella 2.2 i modelli per l'OCR sono già inclusi in entrambe le
+   varianti.
 4. **Controlla che il servizio locale risponda**: apri in Chrome l'indirizzo
    `http://127.0.0.1:5005/health`. Deve rispondere senza errori. Se compare una schermata per
    scegliere indirizzo e porta (la porta 5005 è occupata), annota la porta scelta: andrà indicata
@@ -47,13 +57,12 @@ includono componenti AGPL-3.0).
    consenti solo le reti private. Il servizio deve restare **solo** sul tuo PC (`127.0.0.1`).
 6. Se l'app lo prevede, impostala in **avvio automatico**, così è pronta quando apri Chrome.
 
-> **Se l'estensione non riesce a dialogare con Rizzo-PII.** Il servizio locale di Rizzo-PII non è
-> stato progettato per ricevere chiamate da un'estensione del browser. Nelle prove (con un
-> Rizzo-PII simulato) Chrome le accetta comunque; **con l'app desktop reale non è ancora stato
-> provato [DA VERIFICARE]**. Se l'estensione mostra il messaggio «Rizzo-PII risponde ma rifiuta le
-> chiamate dell'estensione (CORS)», **verrà fornita una versione modificata di Rizzo-PII** adatta a
-> Pseudomania, scaricabile dal sito <https://pseudomania.statocritico.it>. Fino ad allora **non usare
-> la Personal edition con dati di clienti**.
+> **L'estensione dialoga con l'app di Rizzo-PII così com'è.** Il servizio locale di Rizzo-PII non
+> è stato progettato per le estensioni del browser, ma Chrome accetta le chiamate di Pseudomania
+> grazie al permesso per `127.0.0.1`: verificato con l'app desktop reale (2.0 il 4/11/2026) e sul
+> codice della 2.2.0 (stessi indirizzi e formati). Non serve una versione modificata di Rizzo-PII.
+> Se un giorno comparisse il messaggio «Rizzo-PII risponde ma rifiuta le chiamate dell'estensione
+> (CORS)», segnalalo e nel frattempo non usare la Personal edition con dati di clienti.
 
 ## 2.3 Installare l'estensione
 
@@ -88,15 +97,22 @@ Senza alcuna policy aziendale l'estensione parte automaticamente in **Personal e
    | «Rizzo-PII non raggiungibile: avvia l'app desktop.» | avvia Rizzo-PII; controlla porta e indirizzo |
    | «Rizzo-PII risponde ma rifiuta le chiamate dell'estensione (CORS)…» | vedi il riquadro del §2.2 |
 
+   Sotto il messaggio compare la **versione di Rizzo-PII** e se ha l'OCR, ad esempio «Rizzo-PII
+   2.2.0. OCR disponibile: immagini e PDF scansionati saranno letti da Rizzo-PII.». La stessa riga
+   compare all'apertura della pagina, se Rizzo-PII è avviata.
+
 4. Clic su **Salva** («Impostazioni salvate.»).
 
-Nella stessa pagina ci sono tre gruppi di scelte. Si salvano **subito**, senza premere Salva
+Nella stessa pagina ci sono altri gruppi di scelte. Si salvano **subito**, senza premere Salva
 («Impostazione salvata.»):
 
 - **Attivazione nelle conversazioni**: «Disattivata di default» (predefinita), «Attiva di
   default» o «Attiva con richiesta». Vedi §2.6.
 - **Immagini (screenshot, foto)**: «Oscuramento automatico» (predefinita), «Conferma per ogni
   immagine» o «Bloccate». Vedi §2.7.
+- **Lettura del testo di immagini e scansioni (OCR)**: «Automatica» (predefinita, consigliata: usa
+  l'OCR di Rizzo-PII 2.2 se c'è, altrimenti quello dell'estensione) o «Sempre nell'estensione».
+  Vedi §2.7.
 - **Immagini nei PDF (firme, timbri, fotografie, pagine scansionate)**: «Leggi e copri i dati»
   (predefinita, consigliata), «Togli le immagini» o «Lascia le immagini». Vedi §2.7.
 
@@ -236,8 +252,7 @@ attiva. Consigli:
 | Altri formati | **bloccati**: il file non viene allegato |
 
 **Immagini.** Con l'**oscuramento automatico** (predefinito) l'estensione legge il testo
-dell'immagine **sul tuo PC** con il riconoscimento ottico dei caratteri (OCR, Tesseract incluso
-nell'estensione: nulla esce dal PC), Rizzo-PII trova i dati personali e l'estensione li copre con
+dell'immagine **sul tuo PC** con il riconoscimento ottico dei caratteri (OCR: nulla esce dal PC), Rizzo-PII trova i dati personali e l'estensione li copre con
 un riquadro nero che riporta il segnaposto (es. `[FULLNAME_1]`), lo stesso usato nel testo della
 conversazione. Prima dell'invio compare la finestra «Inviare l'immagine oscurata?» con
 l'**anteprima** e il numero di dati coperti: scegli **Annulla** (non parte nulla) o **Invia
@@ -246,6 +261,14 @@ storte, sfocate, scrittura a mano), la finestra lo segnala: guarda bene l'antepr
 può non riconoscere tutto. L'immagine viene sempre ricodificata (i metadati, ad esempio la
 posizione GPS delle foto, vengono tolti). HEIC e TIFF vengono bloccati. La prima lettura dopo
 l'avvio di Chrome richiede qualche secondo in più.
+
+**Chi legge il testo.** Con l'impostazione «Lettura del testo di immagini e scansioni (OCR)» su
+«Automatica» (predefinita) l'immagine viene letta dall'**OCR di Rizzo-PII** (versione 2.2 o
+successive): è più preciso, soprattutto su scansioni, tabelle e caratteri piccoli, e lavora anch'esso
+sul PC, all'indirizzo `127.0.0.1`. Se la versione di Rizzo-PII non ha l'OCR, o la lettura non
+riesce, si usa l'OCR incluso nell'estensione (Tesseract). Con «Sempre nell'estensione» si usa sempre
+Tesseract. Vale anche per le pagine scansionate e le immagini dei PDF. I timbri non vengono coperti
+interi: si coprono i dati personali riconosciuti al loro interno, come nel resto dell'immagine.
 
 Con «**Conferma per ogni immagine**» compare invece la finestra «Inviare questa immagine?» con
 l'anteprima e l'avviso: nomi, codici, indirizzi o altri dati visibili nell'immagine arriveranno a
@@ -340,7 +363,8 @@ Conseguenze da conoscere:
 - Estensione dal Web Store: si aggiorna da sola.
 - Estensione dal pacchetto: sostituisci i file **nella stessa cartella**, poi `chrome://extensions`
   → **Aggiorna**. **Non rimuovere** l'estensione per aggiornarla: perderesti dizionario e registro.
-- Rizzo-PII: segui le istruzioni del progetto per i nuovi rilasci.
+- Rizzo-PII: scarica il nuovo rilascio dalla stessa pagina (§2.2) e installalo sopra il precedente.
+  Pseudomania non richiede un rilascio preciso; con la 2.2 o successive l'OCR è più preciso.
 
 ## 2.10 Disinstallare
 

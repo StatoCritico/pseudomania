@@ -8,7 +8,10 @@
 //   POST /analyze JSON {"text", "exclude_tags":[...], "include_mapping": true}
 //        oppure multipart: campo "file" + "exclude_tags" (CSV) + "include_mapping"
 //   200 → {"segments":[{"t"} | {"label","ph","src","validated","t"}], "source_text"?, ...}
-//   400 → {"error"}   GET /health → 200 | 503 (modello in caricamento)
+//   400 → {"error"}   GET /health → 200 | 503 (modello in caricamento); dalla 2.0 anche
+//        app_version, dalla 2.2 ocr {available, presets}
+//   POST /ocr (2.2) multipart: "file" + "lines"=1 → {pages:[{size:[w,h] punti, lines:[{text, score,
+//        box, chars}]}]}: OCR locale (PaddleOCR) usato al posto di Tesseract quando c'è
 //   Rizzo fa text.strip(): gli offset dei segmenti valgono sul testo senza spazi iniziali.
 
 (function (root) {
@@ -62,6 +65,55 @@
     return res;
   }
 
+  /**
+   * Una pagina di POST /ocr (Rizzo-PII 2.2: righe con il riquadro di ogni carattere, in punti della
+   * pagina) → righe {words:[{text, bbox, conf}]} in pixel di un'immagine width×height. Le parole sono
+   * le sequenze senza spazi della riga; il riquadro della parola è l'unione dei riquadri dei suoi
+   * caratteri. Senza riquadri per carattere la riga si divide in proporzione al numero di caratteri.
+   */
+  function ocrPageToLines(page, width, height) {
+    const size = page && Array.isArray(page.size) ? page.size : null;
+    if (!size || !(size[0] > 0) || !(size[1] > 0)) throw new DetectorError('detector_down', 'Risposta OCR di Rizzo-PII senza dimensioni della pagina.');
+    const kx = (Number(width) || size[0]) / size[0];
+    const ky = (Number(height) || size[1]) / size[1];
+    const box = (b) => ({ x0: b[0] * kx, y0: b[1] * ky, x1: b[2] * kx, y1: b[3] * ky });
+    const okBox = (b) => Array.isArray(b) && b.length === 4 && b.every((n) => typeof n === 'number' && Number.isFinite(n)) && b[2] > b[0] && b[3] > b[1];
+    const lines = [];
+    for (const ln of Array.isArray(page.lines) ? page.lines : []) {
+      const text = String((ln && ln.text) || '');
+      if (!text.trim() || !okBox(ln.box)) continue;
+      const conf = Math.round(Math.max(0, Math.min(1, Number(ln.score) || 0)) * 100);
+      const chars = Array.isArray(ln.chars) && ln.chars.length === text.length && ln.chars.every(okBox) ? ln.chars : null;
+      const words = [];
+      const re = /\S+/g;
+      let m;
+      while ((m = re.exec(text))) {
+        let b;
+        if (chars) {
+          const cs = chars.slice(m.index, m.index + m[0].length);
+          b = [Math.min(...cs.map((c) => c[0])), Math.min(...cs.map((c) => c[1])), Math.max(...cs.map((c) => c[2])), Math.max(...cs.map((c) => c[3]))];
+        } else {
+          const w = (ln.box[2] - ln.box[0]) / text.length;
+          b = [ln.box[0] + w * m.index, ln.box[1], ln.box[0] + w * (m.index + m[0].length), ln.box[3]];
+        }
+        words.push({ text: m[0], bbox: box(b), conf });
+      }
+      if (words.length) lines.push({ words });
+    }
+    return lines;
+  }
+
+  /** true se la versione `v` (es. «2.2.0») è almeno `min`. */
+  function versionAtLeast(v, min) {
+    if (typeof v !== 'string') return false;
+    const a = v.split(/[.+-]/).map((x) => parseInt(x, 10) || 0);
+    const b = String(min).split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return true;
+  }
+
   /** Ordina e scarta le sovrapposizioni (vince la più lunga). */
   function clean(dets) {
     const out = [];
@@ -103,21 +155,57 @@
      * rifiuta l'origine dell'estensione) | down.
      */
     async health() {
+      return (await this.info()).state;
+    }
+
+    /**
+     * Stato e caratteristiche del servizio locale (GET /health):
+     * {state, appVersion: '2.2.0'|null, ocr: {available, presets}|null}.
+     * Le versioni precedenti alla 2.0 non dicono la versione; la 2.2 aggiunge l'OCR (`ocr`).
+     */
+    async info() {
+      const out = { state: 'down', appVersion: null, ocr: null };
+      let r;
       try {
-        const r = await this._fetch('/health', { method: 'GET' }, 8000);
-        if (r.ok) return 'ok';
-        return r.status === 503 ? 'loading' : 'down';
+        r = await this._fetch('/health', { method: 'GET' }, 8000);
       } catch (e) {
         // Un servizio lento (modello occupato su CPU) non è un rifiuto CORS: il timeout non va
         // scambiato per un blocco dell'origine.
-        if (e && e.name === 'AbortError') return 'down';
+        if (e && e.name === 'AbortError') return out;
         try {
           await this._fetch('/health', { method: 'GET', mode: 'no-cors' }, 3000);
-          return 'cors'; // la richiesta «opaca» passa: il servizio c'è, ma blocca CORS
-        } catch (__) {
-          return 'down';
-        }
+          out.state = 'cors'; // la richiesta «opaca» passa: il servizio c'è, ma blocca CORS
+        } catch (__) { /* down */ }
+        return out;
       }
+      out.state = r.ok ? 'ok' : r.status === 503 ? 'loading' : 'down';
+      try {
+        const j = await r.json();
+        if (j && typeof j.app_version === 'string') out.appVersion = j.app_version;
+        if (j && j.ocr && typeof j.ocr === 'object') {
+          out.ocr = {
+            available: j.ocr.available === true,
+            presets: Array.isArray(j.ocr.presets) ? j.ocr.presets.filter((x) => typeof x === 'string') : [],
+          };
+        }
+      } catch (_) { /* corpo non JSON: versioni molto vecchie o servizio diverso */ }
+      return out;
+    }
+
+    /**
+     * OCR di un'immagine PNG con Rizzo-PII 2.2 o successive (POST /ocr, lines=1), tutto sul PC.
+     * Restituisce le righe nel formato di PG.ocrMap.buildText, in pixel dell'immagine inviata.
+     */
+    async ocrImage(png, width, height) {
+      const fd = new FormData();
+      fd.append('file', png instanceof Blob ? png : new Blob([png], { type: 'image/png' }), 'pagina.png');
+      fd.append('lines', '1');
+      fd.append('mode', 'force');
+      const r = await this._post('/ocr', { body: fd });
+      const data = await this._handle(r);
+      const page = data && Array.isArray(data.pages) ? data.pages[0] : null;
+      if (!page) throw new DetectorError('detector_down', 'Rizzo-PII non ha restituito la pagina letta con l\'OCR.');
+      return ocrPageToLines(page, width, height);
     }
 
     async _handle(r) {
@@ -242,7 +330,7 @@
     return out + text.slice(pos);
   }
 
-  const api = { RizzoClient, DetectorError, segmentsToDetections, clean, detectUnits, applyReplacements, UNIT_SEP };
+  const api = { RizzoClient, DetectorError, segmentsToDetections, ocrPageToLines, versionAtLeast, clean, detectUnits, applyReplacements, UNIT_SEP, OCR_MIN_VERSION: '2.2.0' };
   PG.rizzo = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

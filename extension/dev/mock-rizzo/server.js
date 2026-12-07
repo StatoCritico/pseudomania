@@ -5,6 +5,9 @@
 // Rizzo-PII FINTO per sviluppare e provare la Personal edition senza il modello vero.
 // Riproduce il formato di POST /analyze (segmenti che coprono il testo, include_mapping,
 // source_text per i file) e GET /health. Come il Flask di Rizzo-PII NON invia intestazioni CORS.
+// Con l'opzione `ocr` imita Rizzo-PII 2.2: /health dice versione e OCR, e POST /ocr risponde con le
+// righe VERE lette da Rizzo-PII 2.2 sull'immagine test/fixtures/ocr/testo.png (riportate alle
+// dimensioni del PNG ricevuto). Opzioni modificabili anche dopo l'avvio: server.opts.
 // Rilevatore banale a espressioni regolari: NON usarlo con dati reali.
 //
 //   node dev/mock-rizzo/server.js        (porta 5005)
@@ -76,9 +79,30 @@ function parseMultipart(buf, ct) {
   return out;
 }
 
+const OCR_FIXTURE = require('path').join(__dirname, '..', '..', 'test', 'fixtures', 'rizzo-2.2', 'ocr-testo.json');
+
+/** Larghezza e altezza di un PNG (intestazione IHDR), o null. */
+function pngSize(buf) {
+  if (!buf || buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) return null;
+  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+}
+
+/** Risposta di /ocr: la pagina reale di Rizzo-PII 2.2, riportata a un PNG w×h (96 dpi → punti). */
+function ocrResponse(w, h) {
+  const fx = JSON.parse(require('fs').readFileSync(OCR_FIXTURE, 'utf8'));
+  const page = fx.pages[0];
+  const size = [w * 0.75, h * 0.75];
+  const kx = size[0] / page.size[0];
+  const ky = size[1] / page.size[1];
+  const sc = (b) => [b[0] * kx, b[1] * ky, b[2] * kx, b[3] * ky];
+  page.size = size;
+  page.lines = page.lines.map((l) => Object.assign({}, l, { box: sc(l.box), chars: l.chars ? l.chars.map(sc) : null }));
+  return Object.assign({}, fx, { pages: [page] });
+}
+
 function createRizzo(opts) {
   opts = opts || {};
-  return http.createServer((req, res) => {
+  const srv = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
@@ -88,7 +112,19 @@ function createRizzo(opts) {
       };
       const body = Buffer.concat(chunks);
       if (req.url === '/health' && req.method === 'GET') {
-        return opts.loading ? send(503, { status: 'loading' }) : send(200, { status: 'ok', model_loaded: true });
+        const o = srv.opts;
+        const base = o.ocr ? { app_version: '2.2.0', ocr: { available: true, presets: ['fast', 'balanced'], mode: 'auto' } } : {};
+        return o.loading ? send(503, Object.assign({ status: 'loading' }, base)) : send(200, Object.assign({ status: 'ok', model_loaded: true }, base));
+      }
+      if (req.url === '/ocr' && req.method === 'POST') {
+        const o = srv.opts;
+        if (!o.ocr) return send(404, { error: 'not found' });
+        srv.ocrCalls = (srv.ocrCalls || 0) + 1;
+        if (o.ocrFail) return send(500, { error: 'OCR non riuscito: errore di prova' });
+        const f = parseMultipart(body, req.headers['content-type'] || '');
+        const size = f.file && pngSize(f.file.data);
+        if (!size) return send(400, { error: 'Immagine non leggibile' });
+        return send(200, ocrResponse(size[0], size[1]));
       }
       if (req.url === '/analyze' && req.method === 'POST') {
         const ct = req.headers['content-type'] || '';
@@ -116,6 +152,9 @@ function createRizzo(opts) {
       send(404, { error: 'not found' });
     });
   });
+  srv.opts = opts;
+  srv.ocrCalls = 0;
+  return srv;
 }
 
 if (require.main === module) {

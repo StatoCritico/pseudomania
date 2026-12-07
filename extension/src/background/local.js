@@ -95,6 +95,42 @@
     return new PG.rizzo.RizzoClient(cfg.rizzoUrl, keep.length ? { excludeTags: keep } : undefined);
   }
 
+  // Motore OCR (impostazione ocrEngine): con 'auto' si usa l'OCR di Rizzo-PII se /health dice che
+  // c'è (2.2 o successive, modelli installati). La risposta resta valida 60 s per non interrogare
+  // Rizzo-PII a ogni immagine. Solo indirizzi locali: l'immagine non lascia mai il PC.
+  const OCR_INFO_TTL = 60000;
+  let ocrInfoCache = { url: null, at: 0, value: null };
+
+  function loopback(u) {
+    try {
+      const h = new URL(u).hostname;
+      return h === '127.0.0.1' || h === 'localhost' || h === '[::1]';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function rizzoOcrFor(cfg) {
+    if (!cfg || cfg.ocrEngine === 'browser' || !cfg.rizzoUrl || !loopback(cfg.rizzoUrl)) return null;
+    const now = Date.now();
+    if (ocrInfoCache.url !== cfg.rizzoUrl || now - ocrInfoCache.at > OCR_INFO_TTL) {
+      let info = null;
+      try {
+        info = await new PG.rizzo.RizzoClient(cfg.rizzoUrl).info();
+      } catch (_) { /* Rizzo-PII non risponde: Tesseract */ }
+      ocrInfoCache = { url: cfg.rizzoUrl, at: now, value: info };
+    }
+    const info = ocrInfoCache.value;
+    return info && info.state === 'ok' && info.ocr && info.ocr.available ? { url: cfg.rizzoUrl } : null;
+  }
+
+  /** Riassunto del motore OCR usato, per il registro (nessun testo): rizzo | tesseract | misto. */
+  function engineOf(used) {
+    if (!used || !(used.rizzo || used.tesseract)) return null;
+    const engine = used.rizzo && used.tesseract ? 'misto' : used.rizzo ? 'rizzo' : 'tesseract';
+    return used.fallback ? { engine, fallback: used.fallback } : { engine };
+  }
+
   async function localKeys() {
     if (keysP) return keysP;
     keysP = (async () => {
@@ -375,7 +411,8 @@
     const protetto = () => new Blocked(str('pdfProtetto', [], 'il PDF è protetto da password: togli la protezione e allegalo di nuovo.'), 'encrypted');
     let prep;
     try {
-      prep = await PG.ocrClient.pdfPrepare(msg.b64, { imagePolicy, maxOcrPages: PDF_MAX_OCR_PAGES });
+      const rizzoOcr = imagePolicy === 'ocr' ? await rizzoOcrFor(cfg) : null;
+      prep = await PG.ocrClient.pdfPrepare(msg.b64, { imagePolicy, maxOcrPages: PDF_MAX_OCR_PAGES, rizzoOcr });
     } catch (e) {
       if (e && e.code === 'encrypted') throw protetto();
       console.warn('[Pseudomania] PDF non preparato, ripiego in .txt:', e && e.code);
@@ -419,7 +456,7 @@
       b64: red.b64,
       reps,
       notice: parts.length ? parts.join(' ') : null,
-      log: { pages: Number(prep.pageCount) || pages.length, imagePolicy, images, imagesRemoved, ocrPages, skipped, signatures },
+      log: Object.assign({ pages: Number(prep.pageCount) || pages.length, imagePolicy, images, imagesRemoved, ocrPages, skipped, signatures }, ocrPages && engineOf(prep.ocrEngine) ? { ocr: engineOf(prep.ocrEngine) } : {}),
     };
   }
 
@@ -534,7 +571,7 @@
     };
     let img;
     try {
-      img = await PG.ocrClient.image(msg.b64, msg.mime);
+      img = await PG.ocrClient.image(msg.b64, msg.mime, await rizzoOcrFor(cfg));
     } catch (e) {
       if (e && e.code === 'decode') {
         return blocked(PG.strings.immagineNonLeggibile || 'L\'immagine non può essere letta (formato non supportato o file danneggiato): non è stata inviata.', 'unsupported_format');
@@ -567,7 +604,7 @@
     }
     const mime = (red && red.mime) || outMime;
     const filename = genericImageName(mime === 'image/jpeg' ? '.jpg' : '.png');
-    await log(withOverride(withKept({ action: 'pseudonymize_image', kind: msg.kind, scopeType: scope.type, counts: counts(reps), ocr: { wordCount: q.wordCount, meanConf: q.meanConf }, traceId }, stats), ov));
+    await log(withOverride(withKept({ action: 'pseudonymize_image', kind: msg.kind, scopeType: scope.type, counts: counts(reps), ocr: Object.assign({ wordCount: q.wordCount, meanConf: q.meanConf }, engineOf(img.ocrEngine)), traceId }, stats), ov));
     return {
       ok: true,
       data: {
@@ -735,8 +772,8 @@
   }
 
   async function health(cfg) {
-    const state = await rizzo(cfg).health();
-    return { ok: state === 'ok', detector: state, keys: 'local', version: null, checked: Date.now() };
+    const info = await rizzo(cfg).info();
+    return { ok: info.state === 'ok', detector: info.state, keys: 'local', version: null, rizzoVersion: info.appVersion, rizzoOcr: Boolean(info.ocr && info.ocr.available), checked: Date.now() };
   }
 
   PG.local = { withScopes, pseudonymize, pseudonymizeFile, pseudonymizeImage, dictionary, reidentifyFile, rebind, deleteScope, event, cleanup, health, readLog, Blocked };

@@ -61,7 +61,7 @@ async function readManaged() {
 
 async function getConfig() {
   const { managed, dev } = await readManaged();
-  const local = await chrome.storage.local.get(['rizzoUrl', 'enabled', 'pgServerConfig', 'imagePolicy', 'pdfImagePolicy', 'activationMode', 'keepTypes']);
+  const local = await chrome.storage.local.get(['rizzoUrl', 'enabled', 'pgServerConfig', 'imagePolicy', 'pdfImagePolicy', 'ocrEngine', 'activationMode', 'keepTypes']);
   const pre = PG.config.resolveConfig({ managed, local });
   const sc = local.pgServerConfig && local.pgServerConfig.url === pre.serverUrl ? local.pgServerConfig : null;
   const cfg = PG.config.resolveConfig({ managed, local, server: sc ? sc.data : null, serverTs: sc ? sc.ts : null });
@@ -614,7 +614,9 @@ const handlers = {
 
   async 'pg:testRizzo'(msg) {
     const c = new PG.rizzo.RizzoClient(msg.rizzoUrl || PG.config.DEFAULT_RIZZO_URL);
-    return { ok: true, data: { state: await c.health() } };
+    // state come prima; in più versione e OCR (Rizzo-PII 2.2) per il benvenuto e le impostazioni.
+    const info = await c.info();
+    return { ok: true, data: { state: info.state, appVersion: info.appVersion, ocr: info.ocr, ocrMinVersion: PG.rizzo.OCR_MIN_VERSION } };
   },
 };
 
@@ -713,7 +715,7 @@ chrome.alarms.onAlarm.addListener((a) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'managed' || (area === 'local' && (changes.rizzoUrl || changes.pgDevManaged || changes.imagePolicy || changes.pdfImagePolicy || changes.activationMode || changes.keepTypes))) {
+  if (area === 'managed' || (area === 'local' && (changes.rizzoUrl || changes.pgDevManaged || changes.imagePolicy || changes.pdfImagePolicy || changes.ocrEngine || changes.activationMode || changes.keepTypes))) {
     publishState({ serverConfig: true });
   }
 });

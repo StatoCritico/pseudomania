@@ -146,3 +146,12 @@ test('immagini nei PDF: solo Personal, ocr|remove|keep, predefinito ocr', () => 
   const { toPlain } = require('../../src/shared/config.js');
   assert.equal(toPlain(resolveConfig({ local: { pdfImagePolicy: 'remove' } })).pdfImagePolicy, 'remove');
 });
+
+test('ocrEngine: auto predefinito, browser ammesso, valori non validi → auto, Server edition: null', () => {
+  assert.equal(resolveConfig({}).ocrEngine, 'auto');
+  assert.equal(resolveConfig({ local: { ocrEngine: 'browser' } }).ocrEngine, 'browser');
+  assert.equal(resolveConfig({ local: { ocrEngine: 'rizzo' } }).ocrEngine, 'auto');
+  assert.equal(resolveConfig({ local: { ocrEngine: 1 } }).ocrEngine, 'auto');
+  const e = resolveConfig({ managed: { mode: 'ente', serverUrl: 'https://s' }, local: { ocrEngine: 'browser' } });
+  assert.equal(e.ocrEngine, null);
+});

@@ -186,21 +186,21 @@
   </article>
   <article class="card accent">
     <h3>App desktop Rizzo-PII</h3>
-    <p>Il servizio di riconoscimento dei dati personali in italiano, eseguito sul tuo PC all'indirizzo <code>http://127.0.0.1:5005</code>. Al primo avvio scarica il modello. Nessuna GPU necessaria.</p>
+    <p>Il servizio di riconoscimento dei dati personali in italiano, eseguito sul tuo PC all'indirizzo <code>http://127.0.0.1:5005</code>. Dalla versione 2.2 legge anche le scansioni con il suo OCR. La variante leggera scarica il modello al primo avvio, quella offline lo contiene già. Nessuna GPU necessaria.</p>
   </article>
 </div>
 <p>In più: un account claude.ai. <strong>Nessun Docker, nessun server Pseudomania, nessun Langfuse.</strong></p>
 
 <h2 id="installazione">Installazione</h2>
 <ol>
-  <li>Scarica e installa l'<strong>app desktop di Rizzo-PII</strong> dalla pagina delle release del progetto (<a href="strumenti-e-download.html#rizzo-pii">Strumenti e download</a>) e avviala. Attendi che il modello sia scaricato.</li>
+  <li>Scarica e installa l'<strong>app desktop di Rizzo-PII</strong>, versione 2.2 o successiva, dalla pagina delle release del progetto (<a href="strumenti-e-download.html#rizzo-pii">Strumenti e download</a>) e avviala. Con la variante leggera attendi che il modello sia scaricato; la variante offline è pronta subito.</li>
   <li>Installa l'<strong>estensione</strong>: dal Chrome Web Store (in arrivo) oppure dal pacchetto ZIP della release: scompattalo in una cartella che non sposterai, apri <code>chrome://extensions</code>, attiva «Modalità sviluppatore», scegli «Carica estensione non pacchettizzata» e seleziona la cartella <code>extension</code>.</li>
   <li>Fissa l'icona di Pseudomania nella barra di Chrome (icona del puzzle → puntina).</li>
   <li>Apri claude.ai: l'icona dell'estensione mostra lo stato. Se è verde (<strong>ON</strong>), Rizzo-PII risponde e la protezione è attiva.</li>
   <li>Imposta Claude: memoria disattivata, opzione di uso dei dati per l'addestramento disattivata (secondo il tuo piano), connettori non necessari spenti.</li>
 </ol>
 <p>Guida dettagliata: <a href="https://github.com/StatoCritico/pseudomania/blob/main/docs/installazione-personale.md">docs/installazione-personale.md</a>.</p>
-<p class="note"><strong>Verificato il 4/11/2026.</strong> L'app desktop di Rizzo-PII 2.0 accetta le chiamate dell'estensione: non serve una versione modificata di Rizzo-PII.</p>
+<p class="note"><strong>Verificato il 4/11/2026 e il 6/12/2026.</strong> L'app desktop di Rizzo-PII (2.0 e 2.2) accetta le chiamate dell'estensione: non serve una versione modificata di Rizzo-PII. Le impostazioni mostrano la versione installata e se ha l'OCR.</p>
 <p class="note"><strong>Dopo ogni aggiornamento dell'estensione</strong> ricarica le schede di claude.ai già aperte (<kbd>F5</kbd>): finché non lo fai, la pagina mostra un avviso e gli invii restano bloccati.</p>
 
 <h2 id="attivazione">Attivazione per conversazione</h2>
@@ -259,7 +259,7 @@
   <li><strong>TXT, Markdown, CSV</strong>: pseudonimizzati come testo. Gli archivi (.zip) e gli altri formati non gestiti sono bloccati.</li>
 </ul>
 <h3 id="immagini">Immagini</h3>
-<p>Con l'impostazione predefinita, <strong>oscuramento automatico</strong>, il testo delle immagini incollate, trascinate o allegate (PNG, JPG, WebP, GIF, BMP) viene letto <strong>sul tuo PC</strong> con il riconoscimento ottico dei caratteri (OCR, incluso nell'estensione: nulla esce dal PC); Rizzo-PII trova i dati personali e l'estensione li copre con un riquadro nero che riporta il segnaposto, lo stesso usato nel testo. Prima dell'invio compare la finestra «Inviare l'immagine oscurata?» con l'anteprima e il numero di dati coperti: scegli «Annulla» o «Invia l'immagine oscurata». Se il testo non viene riconosciuto o la lettura è incerta (scritte a mano, foto storte o sfocate) la finestra lo segnala: l'OCR può sbagliare, guarda sempre l'anteprima. L'immagine viene ricodificata (i metadati, come la posizione GPS, vengono tolti); HEIC e TIFF sono bloccati.</p>
+<p>Con l'impostazione predefinita, <strong>oscuramento automatico</strong>, il testo delle immagini incollate, trascinate o allegate (PNG, JPG, WebP, GIF, BMP) viene letto <strong>sul tuo PC</strong> con il riconoscimento ottico dei caratteri (OCR: quello di Rizzo-PII 2.2 se c'è, più preciso, altrimenti quello incluso nell'estensione; nulla esce dal PC); Rizzo-PII trova i dati personali e l'estensione li copre con un riquadro nero che riporta il segnaposto, lo stesso usato nel testo. Prima dell'invio compare la finestra «Inviare l'immagine oscurata?» con l'anteprima e il numero di dati coperti: scegli «Annulla» o «Invia l'immagine oscurata». Se il testo non viene riconosciuto o la lettura è incerta (scritte a mano, foto storte o sfocate) la finestra lo segnala: l'OCR può sbagliare, guarda sempre l'anteprima. L'immagine viene ricodificata (i metadati, come la posizione GPS, vengono tolti); HEIC e TIFF sono bloccati.</p>
 <p>Con «Conferma per ogni immagine» compare invece la finestra «Inviare questa immagine?» con l'avviso che i dati visibili arriveranno a Claude così come sono; con «Bloccate» le immagini non partono e compare un banner rosso. In ogni caso il nome del file diventa generico (es. <code>immagine-20261105183000.png</code>) e il registro annota l'operazione e i conteggi, mai l'immagine. Con la protezione disattivata le immagini partono come qualsiasi file, senza controlli.</p>
 <h3 id="pdf">PDF</h3>
 <p>Il PDF viene elaborato sul tuo PC, dentro l'estensione (motore MuPDF), e parte <strong>come PDF</strong>, con la stessa impaginazione. Ogni dato personale viene <strong>tolto davvero</strong> dal documento, non solo coperto da un rettangolo, e al suo posto viene scritto il segnaposto; vengono ripuliti anche metadati, annotazioni e commenti, campi dei moduli, segnalibri e allegati incorporati. Prima dell'invio l'estensione rilegge il file: se un dato è ancora leggibile, il PDF non parte.</p>

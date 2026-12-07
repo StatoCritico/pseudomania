@@ -1,5 +1,15 @@
 # Registro delle modifiche
 
+## 0.9.4 – 6/12/2026 (Personal edition: Rizzo-PII 2.2)
+
+- **OCR di Rizzo-PII 2.2.** Con Rizzo-PII 2.2 o successive (che legge le scansioni con PaddleOCR PP-OCRv6, sul PC) il testo delle immagini e delle pagine scansionate dei PDF viene letto da Rizzo-PII invece che dall'OCR dell'estensione: più preciso su scansioni, tabelle e caratteri piccoli. Tutto resta sul PC (`127.0.0.1`). Se Rizzo-PII è più vecchia, non ha i modelli OCR o la lettura non riesce, si usa come prima Tesseract nell'estensione. I timbri non vengono coperti interi: si coprono i dati riconosciuti al loro interno.
+- Nuova impostazione **«Lettura del testo di immagini e scansioni (OCR)»**: «Automatica» (predefinita) o «Sempre nell'estensione». Chiave `ocrEngine` (`auto|browser`) in `chrome.storage.local`; non esiste nella Server edition.
+- **Versione di Rizzo-PII visibile** nella pagina di benvenuto e nelle impostazioni, con l'indicazione se l'OCR è disponibile e l'invito ad aggiornare le versioni senza OCR.
+- Registro: per immagini e PDF letti con l'OCR, il motore usato (`rizzo`, `tesseract` o `misto`) e i ripieghi; mai il testo.
+- Compatibilità con Rizzo-PII 2.1 e 2.2 verificata sul codice e con l'app avviata dal sorgente (modello e OCR veri): stessi indirizzi, formati e tag; `exclude_tags` e `include_mapping` di Pseudomania continuano a prevalere sulle impostazioni dell'app.
+- Manuale, guida di installazione e sito: installazione di Rizzo-PII 2.2 (variante leggera, che scarica il modello al primo avvio, e variante offline con il modello incluso); tolto l'avviso sul CORS, superato dalle prove con l'app reale.
+- Test: risposte reali di Rizzo-PII 2.2 in `test/fixtures/rizzo-2.2/`; nuovi test unitari (`rizzo-22.test.js`, motore OCR in `local-ocr.test.js`) e end-to-end (`ocr-rizzo.test.js` con il Rizzo-PII finto, ora capace di `/ocr`; `rizzo-reale.test.js`, facoltativo, con l'app vera: `PG_RIZZO_REALE=http://127.0.0.1:5005`).
+
 ## 0.9.3 – 9/11/2026
 
 - Tolto l'errore «failed to load ./ita.special-words» che Chrome mostrava nella pagina delle estensioni al primo uso dell'OCR: Tesseract cercava un file facoltativo di parole speciali che il modello italiano non include. Nessun effetto sul riconoscimento.

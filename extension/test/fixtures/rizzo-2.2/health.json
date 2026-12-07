@@ -1,0 +1,23 @@
+{
+ "app_version": "2.2.0",
+ "backend": "onnx",
+ "device": "cpu",
+ "excluded_tags": [],
+ "mapping_enabled": true,
+ "model": "rizzo-pii-0.3B-v1.5.0",
+ "model_loaded": true,
+ "model_version": "1.5.0",
+ "ocr": {
+  "available": true,
+  "engine": "PaddleOCR PP-OCRv6 + PP-DocLayout (ONNX Runtime, CPU)",
+  "loaded": [],
+  "mode": "auto",
+  "models_dir": "(cartella dei modelli)",
+  "presets": [
+   "fast",
+   "balanced"
+  ]
+ },
+ "status": "ok",
+ "tags": 24
+}

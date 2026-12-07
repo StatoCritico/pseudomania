@@ -1,0 +1,48 @@
+{
+ "anonymized_text": "Il sig. Mario Rossi, codice fiscale [CF_1], IBAN [IBAN_1].",
+ "by_label": {
+  "CF": 1,
+  "IBAN": 1
+ },
+ "by_source": {
+  "regex": 2
+ },
+ "excluded_tags": [],
+ "mapping": {
+  "[CF_1]": "RSSMRA80A01H501U",
+  "[IBAN_1]": "IT60X0542811101000000123456"
+ },
+ "mapping_enabled": true,
+ "n_chars": 87,
+ "n_chunks": 1,
+ "n_entities": 2,
+ "n_unique": 2,
+ "ocr": null,
+ "segments": [
+  {
+   "t": "Il sig. Mario Rossi, codice fiscale "
+  },
+  {
+   "label": "CF",
+   "ph": "[CF_1]",
+   "src": "regex",
+   "t": "RSSMRA80A01H501U",
+   "validated": true
+  },
+  {
+   "t": ", IBAN "
+  },
+  {
+   "label": "IBAN",
+   "ph": "[IBAN_1]",
+   "src": "regex",
+   "t": "IT60X0542811101000000123456",
+   "validated": true
+  },
+  {
+   "t": "."
+  }
+ ],
+ "source_kind": "text",
+ "source_text": "Il sig. Mario Rossi, codice fiscale RSSMRA80A01H501U, IBAN IT60X0542811101000000123456."
+}

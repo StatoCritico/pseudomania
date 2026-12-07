@@ -82,14 +82,15 @@
     return res.data;
   }
 
-  const image = (b64, mime) => call('ocr:image', { b64, mime });
+  // rizzoOcr: {url} per leggere con l'OCR di Rizzo-PII 2.2 (vedi ocr.js); null = Tesseract.
+  const image = (b64, mime, rizzoOcr) => call('ocr:image', { b64, mime, rizzoOcr: rizzoOcr || null }, rizzoOcr ? 240000 : TIMEOUT_MS);
   const redact = (b64, mime, boxes, outMime) => call('ocr:redact', { b64, mime, boxes, outMime });
 
   // PDF (PDF-CONTRATTO.md, sezione A): MuPDF.js nel documento offscreen.
   const PDF_TIMEOUT_MS = 180000;
-  /** opts: {imagePolicy:'ocr'|'remove'|'keep', maxOcrPages?:number} → {pageCount, truncated, pages}. */
+  /** opts: {imagePolicy:'ocr'|'remove'|'keep', maxOcrPages?:number, rizzoOcr?:{url}} → {pageCount, truncated, pages, ocrEngine?}. */
   const pdfPrepare = (b64, opts) =>
-    call('pdf:prepare', { b64, imagePolicy: (opts && opts.imagePolicy) || 'ocr', maxOcrPages: (opts && opts.maxOcrPages) || 30 }, PDF_TIMEOUT_MS);
+    call('pdf:prepare', { b64, imagePolicy: (opts && opts.imagePolicy) || 'ocr', maxOcrPages: (opts && opts.maxOcrPages) || 30, rizzoOcr: (opts && opts.rizzoOcr) || null }, (opts && opts.rizzoOcr) ? 600000 : PDF_TIMEOUT_MS);
   /** → {b64, report:{redacted, skipped, residual, imagesRemoved, ocrBoxes}} */
   const pdfRedact = (b64, mapping, ocrBoxes, imagePolicy) =>
     call('pdf:redact', { b64, mapping: mapping || {}, ocrBoxes: ocrBoxes || [], imagePolicy: imagePolicy || 'ocr' }, PDF_TIMEOUT_MS);

@@ -7,12 +7,16 @@
 // richiesta di rete.
 //
 // Messaggi accettati (solo con msg.target === 'pg-offscreen'):
-//   ocr:image  {b64, mime}                       → {ok, data:{width, height, lines}}
+//   ocr:image  {b64, mime, rizzoOcr?}            → {ok, data:{width, height, lines, ocrEngine}}
 //   ocr:redact {b64, mime, boxes, outMime}       → {ok, data:{b64, mime}}
 //   pdf:prepare / pdf:redact / pdf:restore       → vedi pdf-engine.js e PDF-CONTRATTO.md, sezione A
 // Le richieste sono servite una alla volta; il worker Tesseract è unico e creato al primo uso.
-// Richiede: ../vendor/tesseract/tesseract.min.js (globale Tesseract) e ../shared/ocr-map.js (PG.ocrMap)
-// caricati con <script> prima di questo modulo.
+// Motore OCR: se la richiesta porta `rizzoOcr: {url}` (Rizzo-PII 2.2 o successive con l'OCR, deciso
+// dal service worker) le immagini sono lette da Rizzo-PII (POST /ocr su 127.0.0.1, PaddleOCR);
+// se Rizzo-PII non risponde o sbaglia, la stessa immagine passa a Tesseract. Nessun'altra rete.
+// Ogni risposta con OCR riporta `ocrEngine: {rizzo, tesseract, fallback}` (pagine lette da ciascuno).
+// Richiede: ../vendor/tesseract/tesseract.min.js (globale Tesseract), ../shared/ocr-map.js (PG.ocrMap)
+// e ../shared/rizzo.js (PG.rizzo) caricati con <script> prima di questo modulo.
 
 import { createPdfEngine } from './pdf-engine.js';
 
@@ -118,6 +122,28 @@ function linesFromBlocks(blocks, scale) {
  * OCR di un'immagine già decodificata (ImageBitmap o OffscreenCanvas). Se il lato più lungo supera
  * maxSide si legge una copia ridotta e i bbox sono riportati alla scala originale.
  */
+// Motore della richiesta in corso (le richieste sono in coda, una alla volta: vedi handle).
+let current = { rizzoUrl: null, used: null };
+
+/** OCR con Rizzo-PII di un canvas già pronto; null se non riesce (si ripiega su Tesseract). */
+async function ocrWithRizzo(canvas, k) {
+  const P = globalThis.PG;
+  if (!current.rizzoUrl || !P || !P.rizzo) return null;
+  try {
+    const png = await canvas.convertToBlob({ type: 'image/png' });
+    const client = new P.rizzo.RizzoClient(current.rizzoUrl, { timeoutMs: 180000 });
+    const lines = await client.ocrImage(png, canvas.width, canvas.height);
+    if (k !== 1) {
+      for (const l of lines) for (const w of l.words) w.bbox = { x0: w.bbox.x0 * k, y0: w.bbox.y0 * k, x1: w.bbox.x1 * k, y1: w.bbox.y1 * k };
+    }
+    return lines;
+  } catch (e) {
+    console.warn('[Pseudomania] OCR di Rizzo-PII non riuscito, uso Tesseract:', (e && e.message) || e);
+    if (current.used) current.used.fallback += 1;
+    return null;
+  }
+}
+
 async function ocrSource(source, maxSide) {
   const w = source.width;
   const h = source.height;
@@ -130,6 +156,13 @@ async function ocrSource(source, maxSide) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, cw, ch);
   ctx.drawImage(source, 0, 0, cw, ch);
+  const k = r < 1 ? w / cw : 1;
+  const viaRizzo = await ocrWithRizzo(canvas, k);
+  if (viaRizzo) {
+    if (current.used) current.used.rizzo += 1;
+    return viaRizzo;
+  }
+  if (current.used) current.used.tesseract += 1;
   const worker = await getWorker();
   let res;
   try {
@@ -139,7 +172,6 @@ async function ocrSource(source, maxSide) {
   } catch (e) {
     throw new OffscreenError('ocr', (e && e.message) || String(e));
   }
-  const k = r < 1 ? w / cw : 1;
   return linesFromBlocks(res && res.data && res.data.blocks, k);
 }
 
@@ -196,10 +228,17 @@ function handle(msg) {
   const run = async () => {
     const fn = msg && HANDLERS[msg.type];
     if (!fn) return { ok: false, error: 'ocr', message: 'richiesta sconosciuta: ' + (msg && msg.type) };
+    const url = msg.rizzoOcr && typeof msg.rizzoOcr.url === 'string' ? msg.rizzoOcr.url : null;
+    current = { rizzoUrl: url, used: { rizzo: 0, tesseract: 0, fallback: 0 } };
     try {
-      return { ok: true, data: await fn(msg) };
+      const data = await fn(msg);
+      const u = current.used;
+      if (data && typeof data === 'object' && (u.rizzo || u.tesseract)) data.ocrEngine = u;
+      return { ok: true, data };
     } catch (e) {
       return { ok: false, error: (e && e.code) || 'ocr', message: (e && e.message) || String(e) };
+    } finally {
+      current = { rizzoUrl: null, used: null };
     }
   };
   const p = queue.then(run, run);

@@ -63,7 +63,7 @@ function makeEnv(opts) {
   const ctx = {
     console: { warn() {}, log() {} },
     crypto: globalThis.crypto,
-    TextEncoder, TextDecoder, setTimeout, clearTimeout, Promise, Date, Uint8Array,
+    TextEncoder, TextDecoder, setTimeout, clearTimeout, Promise, Date, Uint8Array, URL,
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -109,6 +109,11 @@ function makeEnv(opts) {
       return opts.restorePdf ? opts.restorePdf(mapping) : null;
     }
     async health() { return 'ok'; }
+    async info() {
+      calls.info = (calls.info || 0) + 1;
+      if (opts.rizzoInfo instanceof Error) throw opts.rizzoInfo;
+      return opts.rizzoInfo || { state: 'ok', appVersion: '2.0.0', ocr: null };
+    }
   };
   PG.ocrClient = Object.assign({ OcrError }, opts.ocr ? opts.ocr(calls) : {});
   vm.runInContext(read('background/local.js'), ctx, { filename: 'local.js' });
@@ -255,7 +260,7 @@ test('PDF con dati: mapping col valore esatto, riquadri OCR, PDF in uscita con n
   assert.equal(d.contentB64, 'UERGT1VU');
   assert.equal(d.filename, '[FULLNAME_1].pdf');
   assert.deepEqual(plain(d.entities), [{ tag: '[FULLNAME_1]', type: 'FULLNAME' }, { tag: '[FULLNAME_2]', type: 'FULLNAME' }]);
-  assert.deepEqual(plain(env.calls.prepare), [{ imagePolicy: 'ocr', maxOcrPages: 30 }]);
+  assert.deepEqual(plain(env.calls.prepare), [{ imagePolicy: 'ocr', maxOcrPages: 30, rizzoOcr: null }]);
   assert.equal(env.calls.analyzeText[0], 'Lettera per Mario Rossi\nRoma\n\nFirma\nAnna Bianchi firmato');
   const { mapping, ocrBoxes, imagePolicy } = env.calls.pdfRedact[0];
   assert.equal(imagePolicy, 'ocr');
@@ -466,4 +471,81 @@ test('reidentify PDF: pdfRestore e restorePdf non disponibili → PDF di solo te
   assert.equal(env.calls.restorePdf, 1);
   assert.equal(env.calls.analyzeFile, 1);
   assert.match(Buffer.from(r.data.contentB64, 'base64').toString('latin1'), /^%PDF/);
+});
+
+
+// ---------------------------------------------------------------- motore OCR (Rizzo-PII 2.2)
+
+function imageEnv(rizzoInfo, ocrEngine) {
+  const seen = [];
+  const env = makeEnv({
+    names: ['Mario Rossi'],
+    rizzoInfo,
+    ocr: (calls) => ({
+      async image(b64, mime, rizzoOcr) {
+        seen.push(rizzoOcr);
+        return { width: 400, height: 100, lines: [{ words: [word('Mario', 0), word('Rossi', 60)] }], ocrEngine: rizzoOcr ? { rizzo: 1, tesseract: 0, fallback: 0 } : { rizzo: 0, tesseract: 1, fallback: 0 } };
+      },
+      async redact(b64, mime, boxes, outMime) { calls.redact.push(boxes); return { b64: 'UkVE', mime: outMime }; },
+    }),
+  });
+  return { env, seen, cfg: Object.assign({}, cfg, ocrEngine ? { ocrEngine } : {}) };
+}
+
+const RIZZO_22 = { state: 'ok', appVersion: '2.2.0', ocr: { available: true, presets: ['fast', 'balanced'] } };
+
+test('motore OCR: Rizzo-PII 2.2 con OCR → l\'immagine va all\'OCR di Rizzo-PII, registro con engine rizzo', async () => {
+  const { env, seen, cfg: c } = imageEnv(RIZZO_22);
+  const r = await env.PG.local.pseudonymizeImage(c, { scope, kind: 'paste', name: 'a.png', mime: 'image/png', b64: B64 });
+  assert.equal(r.data.blocked, false);
+  assert.deepEqual(plain(seen), [{ url: 'http://127.0.0.1:5005' }]);
+  const log = plain(await env.readLog());
+  assert.equal(log[0].ocr.engine, 'rizzo');
+  assert.equal(log[0].ocr.fallback, undefined);
+});
+
+test('motore OCR: Rizzo-PII senza OCR (2.0, modelli mancanti, spento) → Tesseract', async () => {
+  for (const info of [
+    { state: 'ok', appVersion: '2.0.0', ocr: null },
+    { state: 'ok', appVersion: '2.2.0', ocr: { available: false, presets: [] } },
+    { state: 'loading', appVersion: '2.2.0', ocr: { available: true, presets: ['balanced'] } },
+    new Error('rete'),
+  ]) {
+    const { env, seen, cfg: c } = imageEnv(info);
+    await env.PG.local.pseudonymizeImage(c, { scope, kind: 'paste', name: 'a.png', mime: 'image/png', b64: B64 });
+    assert.deepEqual(seen, [null], JSON.stringify(String(info.state || info)));
+    assert.equal(plain(await env.readLog())[0].ocr.engine, 'tesseract');
+  }
+});
+
+test('motore OCR: impostazione «Sempre nell\'estensione» → Tesseract senza interrogare Rizzo-PII', async () => {
+  const { env, seen, cfg: c } = imageEnv(RIZZO_22, 'browser');
+  await env.PG.local.pseudonymizeImage(c, { scope, kind: 'paste', name: 'a.png', mime: 'image/png', b64: B64 });
+  assert.deepEqual(seen, [null]);
+  assert.equal(env.calls.info || 0, 0);
+});
+
+test('motore OCR: indirizzo di Rizzo-PII non locale → mai usato per l\'OCR', async () => {
+  const { env, seen } = imageEnv(RIZZO_22);
+  await env.PG.local.pseudonymizeImage({ rizzoUrl: 'http://192.168.1.5:5005' }, { scope, kind: 'paste', name: 'a.png', mime: 'image/png', b64: B64 });
+  assert.deepEqual(seen, [null]);
+});
+
+test('motore OCR: lo stato di Rizzo-PII si chiede una volta ogni 60 s, non a ogni immagine', async () => {
+  const { env, seen, cfg: c } = imageEnv(RIZZO_22);
+  for (let i = 0; i < 3; i++) await env.PG.local.pseudonymizeImage(c, { scope, kind: 'paste', name: 'a.png', mime: 'image/png', b64: B64 });
+  assert.equal(seen.length, 3);
+  assert.equal(env.calls.info, 1);
+});
+
+test('motore OCR: PDF con «Leggi e copri» passa rizzoOcr a pdfPrepare; con «Togli le immagini» no', async () => {
+  for (const [pdfImagePolicy, expected] of [['ocr', { url: 'http://127.0.0.1:5005' }], ['remove', null]]) {
+    const env = makeEnv({
+      names: ['Mario Rossi'],
+      rizzoInfo: RIZZO_22,
+      ocr: pdfOcr({ pages: [{ index: 0, width: 595, height: 842, text: 'Lettera per Mario Rossi', textChars: 23, images: [], ocr: null }] }),
+    });
+    await env.PG.local.pseudonymizeFile(Object.assign({}, cfg, { pdfImagePolicy }), pdfMsg('a.pdf'));
+    assert.deepEqual(plain(env.calls.prepare)[0].rizzoOcr, expected, pdfImagePolicy);
+  }
 });

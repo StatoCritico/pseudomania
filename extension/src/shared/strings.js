@@ -327,6 +327,24 @@
       ({ ok: 'Rizzo-PII raggiungibile.', loading: 'Rizzo-PII si sta avviando: riprova tra poco.',
         cors: 'Rizzo-PII risponde ma rifiuta le chiamate dell\'estensione (CORS): serve la versione di Rizzo-PII per Pseudomania.',
         down: 'Rizzo-PII non raggiungibile: avvia l\'app desktop.' })[st] || st,
+    // Versione di Rizzo-PII e OCR (GET /health): info = {appVersion, ocr:{available}, ocrMinVersion}
+    rizzoVersione: (info) => {
+      if (!info || !info.appVersion) {
+        return 'Versione di Rizzo-PII non indicata (precedente alla 2.0): aggiornala alla 2.2 o successive, che legge meglio le scansioni.';
+      }
+      const v = 'Rizzo-PII ' + info.appVersion + '.';
+      if (info.ocr && info.ocr.available) return v + ' OCR disponibile: immagini e PDF scansionati saranno letti da Rizzo-PII.';
+      if (info.ocr) return v + ' I modelli OCR di Rizzo-PII non risultano installati: immagini e PDF scansionati saranno letti nell\'estensione (Tesseract).';
+      return v + ' Questa versione non ha l\'OCR: immagini e PDF scansionati saranno letti nell\'estensione (Tesseract). Con la ' + (info.ocrMinVersion || '2.2.0') + ' o successive la lettura è più precisa.';
+    },
+    impOcrMotoreTitolo: 'Lettura del testo di immagini e scansioni (OCR)',
+    impOcrMotoreAiuto:
+      'La lettura avviene sempre sul tuo computer. Rizzo-PII 2.2 e successive hanno un OCR più preciso di quello ' +
+      'dell\'estensione, soprattutto su scansioni, tabelle e caratteri piccoli.',
+    impOcrMotore: {
+      auto: ['Automatica (consigliata)', 'Usa l\'OCR di Rizzo-PII se la versione installata lo offre; altrimenti, o se Rizzo-PII non riesce, quello dell\'estensione.'],
+      browser: ['Sempre nell\'estensione', 'Usa sempre l\'OCR dell\'estensione (Tesseract), anche se Rizzo-PII ne ha uno.'],
+    },
     impServerGestito: 'Server dell\'ente:',
     infoSito: 'Sito di Pseudomania:',
     impSalva: 'Salva',
@@ -372,14 +390,14 @@
     benvenutoVerifica: 'Verifica di nuovo',
     benvenutoVerificaInCorso: 'Verifica in corso…',
     benvenutoRizzoOk: 'Rizzo-PII risponde: tutto pronto.',
-    benvenutoRizzoLoading: 'Rizzo-PII si sta avviando (caricamento del modello). Attendi qualche secondo: la verifica si ripete da sola.',
+    benvenutoRizzoLoading: 'Rizzo-PII si sta avviando (caricamento del modello). Attendi qualche secondo: la verifica si ripete da sola. Al primo avvio della versione leggera di Rizzo-PII il modello viene prima scaricato: può volerci qualche minuto.',
     benvenutoRizzoCors:
       'Rizzo-PII risponde ma rifiuta le chiamate dell\'estensione. Serve la versione di Rizzo-PII per ' +
       'Pseudomania: scaricala dalla pagina indicata qui sotto.',
     benvenutoRizzoDown: 'Rizzo-PII non risponde.',
     benvenutoRizzoComeFare: 'Come fare:',
     benvenutoRizzoPassi: [
-      'Se non hai ancora Rizzo-PII, scaricalo e installalo dalla pagina delle versioni (link qui sotto).',
+      'Se non hai ancora Rizzo-PII, scaricalo dalla pagina delle versioni (link qui sotto), versione 2.2 o successiva: la versione «offline» ha già il modello dentro; quella leggera lo scarica da internet al primo avvio.',
       'Avvia l\'app Rizzo-PII e lasciala aperta mentre usi Claude.',
       'Torna su questa pagina: la verifica si ripete da sola ogni pochi secondi.',
     ],

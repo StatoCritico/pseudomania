@@ -47,6 +47,12 @@
   //   'remove' tutte le immagini tolte dal PDF inviato
   //   'keep'   immagini lasciate come sono (nelle impostazioni richiede una seconda conferma)
   const PDF_IMAGE_POLICIES = ['ocr', 'remove', 'keep'];
+  // Motore dell'OCR (solo Personal edition), per immagini e pagine scansionate dei PDF:
+  //   'auto'    (predefinito) l'OCR di Rizzo-PII 2.2 o successive se c'è (PaddleOCR, più preciso),
+  //             altrimenti Tesseract.js nell'estensione; se Rizzo-PII sbaglia si ripiega su Tesseract
+  //   'browser' sempre Tesseract.js nell'estensione
+  // In entrambi i casi la lettura avviene sul PC (Rizzo-PII risponde solo su 127.0.0.1).
+  const OCR_ENGINES = ['auto', 'browser'];
   // Tipi di dato che l'utente della Personal edition può scegliere di NON mascherare (keepTypes): solo
   // quelli a basso rischio di identificazione, utili per non peggiorare le risposte (date, importi, enti).
   // Nomi, codici fiscali, IBAN, email, telefoni, indirizzi, documenti, targhe… restano sempre mascherati.
@@ -116,6 +122,7 @@
       ? managed.imagePolicy || 'block'
       : IMAGE_POLICIES.includes(local.imagePolicy) ? local.imagePolicy : 'ocr';
     const pdfImagePolicy = isEnte ? null : PDF_IMAGE_POLICIES.includes(local.pdfImagePolicy) ? local.pdfImagePolicy : 'ocr';
+    const ocrEngine = isEnte ? null : OCR_ENGINES.includes(local.ocrEngine) ? local.ocrEngine : 'auto';
     // Server edition: l'impostazione non esiste (decide il server dell'ente).
     const keepTypes = isEnte ? null : sanitizeKeepTypes(local.keepTypes);
     const activationMode = !isEnte && ACTIVATION_MODES.includes(local.activationMode) ? local.activationMode : 'off';
@@ -134,6 +141,7 @@
       // L'OCR locale esiste solo nella Personal edition: in Server edition 'ocr' vale come 'block'.
       imagePolicyEffective: imagePolicy === 'ocr' && isEnte ? 'block' : imagePolicy,
       pdfImagePolicy,
+      ocrEngine,
       keepTypes,
       activationMode,
       sites: managed.sites && managed.sites.length ? managed.sites : ['claude.ai'],
@@ -162,7 +170,7 @@
     return rest;
   }
 
-  const api = { resolveConfig, sanitizeManaged, toPlain, DEFAULT_TAG_INSTRUCTION, DEFAULT_RIZZO_URL, MODE_DEFAULTS, IMAGE_POLICIES, PDF_IMAGE_POLICIES, ACTIVATION_MODES, KEEPABLE_TYPES, sanitizeKeepTypes };
+  const api = { resolveConfig, sanitizeManaged, toPlain, DEFAULT_TAG_INSTRUCTION, DEFAULT_RIZZO_URL, MODE_DEFAULTS, IMAGE_POLICIES, PDF_IMAGE_POLICIES, OCR_ENGINES, ACTIVATION_MODES, KEEPABLE_TYPES, sanitizeKeepTypes };
   PG.config = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

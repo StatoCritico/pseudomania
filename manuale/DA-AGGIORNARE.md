@@ -10,9 +10,10 @@ Finora l'estensione è stata provata solo con un Rizzo-PII **simulato** (`extens
 
 | Sezione | Che cosa verificare |
 |---|---|
-| §2.1 Requisiti | sistemi supportati e pacchetti del rilascio più recente (2.0.0: nomi dei file non letti; 1.0.0: Windows, Linux x86_64, macOS arm64); RAM reale necessaria |
+| §2.1 Requisiti | ~~sistemi e pacchetti~~ (aggiornati il 6/12/2026 con i nomi del rilascio 2.2.0); RAM reale necessaria |
 | §2.2 Installazione | procedura d'installazione, primo avvio, durata del download del modello, avvio automatico; schermata di scelta host/porta (citata nelle note del rilascio 2.0.0) |
-| §2.2 riquadro CORS, §6.2 | se il servizio locale accetta le chiamate dal service worker dell'estensione; se no, pubblicare la **versione modificata di Rizzo-PII** e aggiornare il testo con il collegamento |
+| §2.2 riquadro CORS, §6.2 | ~~chiamate dal service worker~~: verificate con l'app reale 2.0 (4/11/2026); con la 2.2.0 avviata dal sorgente anche le chiamate a `/ocr` dal documento offscreen (6/12/2026). Resta da provare l'app 2.2 installata con il pacchetto |
+| §2.7 OCR di Rizzo-PII | motore «Automatica»: provare con l'app 2.2 installata immagini, PDF scansionati e il ripiego su Tesseract (Rizzo-PII chiusa durante la lettura) |
 | §2.4 Configurazione | esiti di «Verifica connessione» con l'app reale (stati `ok`, `loading`, `down`, `cors`); risposta di `/health` durante il caricamento (le note del rilascio indicano 503 finché il modello non è pronto) |
 | §2.7 PDF e immagini | PDF trattati come PDF nell'estensione (MuPDF) e immagini oscurate con OCR locale: provare con l'app reale il rilevamento sul testo estratto, i PDF scansionati e il ripiego in `.txt` |
 | §2.10 Disinstallazione | posizione della cache del modello |

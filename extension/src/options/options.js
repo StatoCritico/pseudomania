@@ -118,8 +118,18 @@
     $('actTitle').textContent = S.impAttivazioneTitolo;
     radios($('actOptions'), 'activationMode', S.impAttivazione, cfg.activationMode || 'off', [],
       (v) => saveChoice({ activationMode: v }));
+    showOcrEngine(cfg);
     showPdfImages(cfg);
     showKeepTypes(cfg);
+  }
+
+  // Motore OCR (solo Personal edition): auto | browser.
+  function showOcrEngine(cfg) {
+    $('ocrEngine').hidden = false;
+    $('ocrTitle').textContent = S.impOcrMotoreTitolo;
+    $('ocrHelp').textContent = S.impOcrMotoreAiuto;
+    radios($('ocrOptions'), 'ocrEngine', S.impOcrMotore, cfg.ocrEngine || 'auto', [],
+      (v) => saveChoice({ ocrEngine: v }));
   }
 
   // Dati da non mascherare (solo Personal edition): caselle per i soli tipi a basso rischio
@@ -214,12 +224,13 @@
       managed = await chrome.storage.managed.get(null);
     } catch (_) { /* nessuna policy */ }
     const st = (await chrome.storage.local.get('pgState')).pgState;
-    const local = await chrome.storage.local.get(['rizzoUrl', 'imagePolicy', 'pdfImagePolicy', 'activationMode', 'keepTypes']);
+    const local = await chrome.storage.local.get(['rizzoUrl', 'imagePolicy', 'pdfImagePolicy', 'ocrEngine', 'activationMode', 'keepTypes']);
     const cfg = st && st.config ? st.config : PG.config.resolveConfig({ managed, local });
     const ent = cfg.mode === 'ente';
     // Lo stato pubblicato può essere di un attimo indietro: per la Personal vale l'ultimo valore salvato.
     if (!ent && PG.config.PDF_IMAGE_POLICIES.includes(local.pdfImagePolicy)) cfg.pdfImagePolicy = local.pdfImagePolicy;
     if (!ent && Array.isArray(local.keepTypes)) cfg.keepTypes = PG.config.sanitizeKeepTypes(local.keepTypes);
+    if (!ent && PG.config.OCR_ENGINES.includes(local.ocrEngine)) cfg.ocrEngine = local.ocrEngine;
     $('edition').textContent = ent ? S.modalitaEnte : S.modalitaPersonale;
     if (!ent) showLog();
     showChoices(cfg, ent);
@@ -231,8 +242,20 @@
     } else {
       $('form').hidden = false;
       $('rizzoUrl').value = local.rizzoUrl || cfg.rizzoUrl || PG.config.DEFAULT_RIZZO_URL;
+      showRizzoInfo($('rizzoUrl').value);
     }
     about(ent);
+  }
+
+  // All'apertura: versione di Rizzo-PII e OCR, senza toccare il messaggio di stato del modulo.
+  async function showRizzoInfo(url) {
+    try {
+      const r = await chrome.runtime.sendMessage({ type: 'pg:testRizzo', rizzoUrl: url });
+      if (r && r.ok && r.data && r.data.state === 'ok') {
+        $('rizzoInfo').textContent = S.rizzoVersione(r.data);
+        $('rizzoInfo').hidden = false;
+      }
+    } catch (_) { /* Rizzo-PII spento: nessuna informazione */ }
   }
 
   async function test() {
@@ -243,6 +266,9 @@
     const state = r && r.ok ? r.data.state : 'down';
     $('msg').className = state === 'ok' ? 'ok' : 'ko';
     $('msg').textContent = S.impRizzoStato(state);
+    // Versione di Rizzo-PII e disponibilità dell'OCR (da /health), solo se risponde.
+    $('rizzoInfo').hidden = state !== 'ok';
+    if (state === 'ok') $('rizzoInfo').textContent = S.rizzoVersione(r.data);
     return state;
   }
 
